@@ -231,7 +231,7 @@ export default function HomePage() {
           <article className="card dark stack">
             <h2>Your photos stay yours</h2>
             <p>The camera part runs on your device. No photo is sent, and you don’t need an account.</p>
-            <p>It isn’t always right. On 686 test photos it had never seen, the right bin came first 90% of the time. When it isn’t sure, it asks you. <Link href="/how-it-works">See the results</Link></p>
+            <p>It isn’t always right. On 686 test photos it had never seen, the right bin came first 91% of the time. When it isn’t sure, it asks you. <Link href="/how-it-works">See the results</Link></p>
             <p className="row"><Icon name="wifi" size={28} /> <strong>Works offline after the first visit, and photos after your first photo</strong></p>
           </article>
         </div>

@@ -23,7 +23,7 @@ export interface Guess {
 /** How sure the app must be of the bin to answer without asking. See "How good is it" in the README. */
 export const SURE = 0.7
 /** With this much chance of something dangerous, the app always asks. */
-export const RISK = 0.08
+export const RISK = 0.06
 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
 const softmax = (scores: number[]) => {
@@ -69,7 +69,7 @@ export interface Decision {
 }
 
 /** The bin matters more than the item: "jar or bottle?" does not need a question, both are glass. */
-export function decide(guesses: Guess[], kindOf: (id: string) => string): Decision {
+export function decide(guesses: Guess[], kindOf: (id: string) => string, risk = RISK): Decision {
   const kinds = new Map<string, number>()
   for (const { id, share } of guesses) {
     const kind = id ? kindOf(id) : ''
@@ -83,7 +83,7 @@ export function decide(guesses: Guess[], kindOf: (id: string) => string): Decisi
   const list = [first, ...items.filter((g) => g !== first)].slice(0, 5)
   const dangers = items.filter((g) => kindOf(g.id) === 'danger').sort((a, b) => (b.described ?? 0) + b.share - (a.described ?? 0) - a.share)
   const danger = dangers[0]
-  const risky = kind !== 'danger' && Math.max(kinds.get('danger') ?? 0, sum(dangers.map((g) => g.described ?? 0))) >= RISK
+  const risky = kind !== 'danger' && Math.max(kinds.get('danger') ?? 0, sum(dangers.map((g) => g.described ?? 0))) >= risk
   if (risky && danger && !list.includes(danger)) list[4] = danger
   return { verdict: share >= SURE && !risky ? 'sure' : 'ask', ids: list.map((g) => g.id) }
 }

@@ -32,20 +32,18 @@ Right bin in first place, on photos that were kept out of the training:
 
 | Test photos | First version | Now |
 | --- | --- | --- |
-| 1,340 waste photos of all kinds | 79% | 93% |
-| 686 photos of one item on a plain background ([TrashNet](https://huggingface.co/datasets/garythung/trashnet)) | 79% | 90% |
+| 1,340 waste photos of all kinds | 79% | 94% |
+| 686 photos of one item on a plain background ([TrashNet](https://huggingface.co/datasets/garythung/trashnet)) | 79% | 91% |
 | 1,223 web photos of 120 everyday objects | 72% | 81% |
 
-- On TrashNet it answers 69% of the photos without asking, and is right in 96% of those. The right bin is almost always in the five guesses.
-- If anything dangerous is possible, it always asks. None of 254 photos of dangerous items got an ordinary bin without a question. The first version made that mistake 11 times.
-- The hardest group is general waste: 62% of 34 photos.
+- On TrashNet it answers 72% of the photos without asking, and is right in 96% of those. The right bin is almost always in the five guesses.
+- If anything dangerous is possible, it always asks. Of 254 photos of dangerous items, one got an ordinary bin without a question: the empty cardboard box of a medicine.
+- The hardest group is general waste: 53% of 34 photos.
 - The third set also helped to choose how much the trained part counts, so its number is a little kind.
 
 ![The results page](docs/how.png)
 
-![The results page](docs/how.png)
-
-**The training.** `scripts/embed-photos.mjs` turns photos into vectors, and `scripts/train-photos.py` trains a small classifier on them (17 KB). The photos come from [Garbage Classification](https://huggingface.co/datasets/omasteam/waste-garbage-management-dataset) and TrashNet, both MIT. Copies of test photos are removed from the training. `npm run evaluate` repeats the TrashNet test; the steps are in the file.
+**The training.** `scripts/embed-photos.mjs` turns photos into vectors, and `scripts/train-photos.py` trains a small classifier on them (17 KB). It learned from 16,138 photos: [Garbage Classification](https://huggingface.co/datasets/omasteam/waste-garbage-management-dataset) and TrashNet (both MIT), and [recycling-dataset](https://huggingface.co/datasets/viola77data/recycling-dataset) (Apache 2.0). We also tried a small neural network, two looks at each photo, and a model twice as big. None gained more than about one point, so the download stays at 22 MB. Copies of test photos are removed from the training. `npm run evaluate` repeats the TrashNet test; the steps are in the file.
 
 The 11 MB version of the model looked attractive but was right on under 10% of the photos, so the app uses the 22 MB one.
 

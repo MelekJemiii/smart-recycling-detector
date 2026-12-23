@@ -1,5 +1,5 @@
 // Keeps the site working without a connection. The photo model keeps its own files in the browser.
-const CACHE = 'smart-recycling-v2'
+const CACHE = 'smart-recycling-v3'
 const PAGES = ['/', '/town', '/map', '/guide', '/play', '/class', '/how-it-works', '/privacy']
 
 async function save(cache, path) {
