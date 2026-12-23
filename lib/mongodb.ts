@@ -1,10 +1,7 @@
 import mongoose from "mongoose";
 
-const MONGODB_URI = process.env.MONGODB_URI!;
-
-if (!MONGODB_URI) {
-  throw new Error("Please define the MONGODB_URI environment variable in .env.local");
-}
+/** The app also works without a database: scans are then simply not saved. */
+export const hasDatabase = () => Boolean(process.env.MONGODB_URI);
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -28,11 +25,14 @@ async function connectDB(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
+    // Read here, not at import time: `next build` imports every route without a database.
+    const uri = process.env.MONGODB_URI;
+    if (!uri) throw new Error("History needs a database: set MONGODB_URI in .env.local");
     const opts = {
       bufferCommands: false,
     };
 
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {
+    cached.promise = mongoose.connect(uri, opts).then((mongooseInstance) => {
       return mongooseInstance;
     });
   }

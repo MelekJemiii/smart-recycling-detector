@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 
+interface Place {
+  name: string;
+  formatted_address?: string;
+  vicinity?: string;
+  geometry?: { location?: { lat: number; lng: number } };
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -11,6 +18,8 @@ export async function POST(req: Request) {
         { status: 422 }
       );
     }
+
+    if (!process.env.RAPIDAPI_KEY) return NextResponse.json({ success: false, message: "Map search is not set up" }, { status: 503 });
 
     // Call RapidAPI (Google Places / Map API)
     const response = await fetch("https://google-api31.p.rapidapi.com/map", {
@@ -38,7 +47,7 @@ export async function POST(req: Request) {
 
     // Normalize API response → frontend format
     const places =
-      data?.results?.map((p: any) => ({
+      data?.results?.map((p: Place) => ({
         name: p.name,
         address: p.formatted_address || p.vicinity || "",
         latitude: p.geometry?.location?.lat,

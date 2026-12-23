@@ -30,19 +30,17 @@ export async function analyzeImageWithVision(imageUrl: string): Promise<VisionRe
         "x-rapidapi-key": apiKey,
       },
       body: JSON.stringify({ image: imageUrl }),
+      signal: AbortSignal.timeout(20_000),
     }
   );
 
+  if (!response.ok) throw new Error(`Vision API error ${response.status}`);
   const data = await response.json();
 
-  if (!response.ok) {
-    throw new Error(`Vision API error ${response.status}: ${JSON.stringify(data)}`);
-  }
-
-  // ✅ YOUR API ALREADY RETURNS ARRAY DIRECTLY
+  // The API answers with the array itself, or wrapped in an object.
   const raw = Array.isArray(data) ? data : data.labels || data.data || [];
 
-  const labels: VisionLabel[] = raw.map((l: any) => ({
+  const labels: VisionLabel[] = raw.map((l: { description: string; score?: number; topicality?: number }) => ({
     description: l.description,
     score: Math.round((l.score || 0) * 100),
     topicality: Math.round((l.topicality || l.score || 0) * 100),

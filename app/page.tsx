@@ -11,11 +11,10 @@ import LoadingSpinner from "./components/LoadingSpinner";
 import type { RecyclingInfo } from "@/lib/recycling-data";
 
 interface AnalysisResult {
-  scanId: string;
+  scanId: string | null;
   detectedObject: string;
-  confidence: number;
+  confidence: number | null;
   allLabels: { description: string; score: number }[];
-  dominantColors: string[];
   category: string;
   recyclingInfo: RecyclingInfo;
 }
@@ -24,9 +23,10 @@ export default function HomePage() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [itemName, setItemName] = useState("");
   const [activeTab, setActiveTab] = useState<"scan" | "history" | "stats">("scan");
 
-  const handleImageUpload = async (base64Image: string, previewUrl: string) => {
+  const analyze = async (input: { image: string } | { text: string }, previewUrl: string | null) => {
     setImagePreview(previewUrl);
     setResult(null);
     setIsAnalyzing(true);
@@ -35,7 +35,7 @@ export default function HomePage() {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: base64Image }),
+        body: JSON.stringify(input),
       });
 
       const data = await response.json();
@@ -133,11 +133,32 @@ export default function HomePage() {
             {/* Uploader */}
             <div className="animate-in" style={{ animationDelay: "60ms" }}>
               <ImageUploader
-                onImageUpload={handleImageUpload}
+                onImageUpload={(image, previewUrl) => analyze({ image }, previewUrl)}
                 isAnalyzing={isAnalyzing}
                 imagePreview={imagePreview}
                 onReset={handleReset}
               />
+              {!imagePreview && (
+                <form
+                  className="max-w-2xl mx-auto mt-4 flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (itemName.trim()) analyze({ text: itemName }, null);
+                  }}
+                >
+                  <input
+                    value={itemName}
+                    onChange={(e) => setItemName(e.target.value)}
+                    maxLength={80}
+                    aria-label="Item name"
+                    placeholder="No photo? Type the item: glass jar, old phone…"
+                    className="flex-1 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-500"
+                  />
+                  <button type="submit" disabled={isAnalyzing} className="rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60">
+                    Check
+                  </button>
+                </form>
+              )}
             </div>
 
             {/* Loading */}

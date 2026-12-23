@@ -5,11 +5,10 @@ import type { RecyclingInfo } from "@/lib/recycling-data";
 
 interface ResultCardProps {
   result: {
-    scanId: string;
+    scanId: string | null;
     detectedObject: string;
-    confidence: number;
+    confidence: number | null;
     allLabels: { description: string; score: number }[];
-    dominantColors: string[];
     category: string;
     recyclingInfo: RecyclingInfo;
   };
@@ -49,22 +48,24 @@ export default function ResultCard({ result }: ResultCardProps) {
             </h2>
           </div>
 
-          {/* Confidence dial */}
-          <div className="text-center flex-shrink-0">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center text-lg font-bold border-4"
-              style={{
-                borderColor: confidence > 80 ? "#22c55e" : confidence > 50 ? "#f59e0b" : "#ef4444",
-                color: confidence > 80 ? "#16a34a" : confidence > 50 ? "#d97d1a" : "#dc2626",
-                fontFamily: "var(--font-display)",
-              }}
-            >
-              {confidence}%
+          {/* Confidence dial, for photos only */}
+          {confidence !== null && (
+            <div className="text-center flex-shrink-0">
+              <div
+                className="w-16 h-16 rounded-full flex items-center justify-center text-lg font-bold border-4"
+                style={{
+                  borderColor: confidence > 80 ? "#22c55e" : confidence > 50 ? "#f59e0b" : "#ef4444",
+                  color: confidence > 80 ? "#16a34a" : confidence > 50 ? "#d97d1a" : "#dc2626",
+                  fontFamily: "var(--font-display)",
+                }}
+              >
+                {confidence}%
+              </div>
+              <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+                confidence
+              </p>
             </div>
-            <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-              confidence
-            </p>
-          </div>
+          )}
         </div>
 
         {/* Bin info */}

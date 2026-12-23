@@ -1,101 +1,89 @@
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongodb";
+import connectDB, { hasDatabase } from "@/lib/mongodb";
 import Scan from "@/models/Scan";
-import { analyzeImageWithVision } from "@/lib/vision";
-import { detectRecyclingCategory, getRecyclingInfo } from "@/lib/recycling-data";
+import { analyzeImageWithVision, type VisionLabel } from "@/lib/vision";
+import { classifyText, detectRecyclingCategory, getRecyclingInfo } from "@/lib/recycling-data";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+const MAX_BASE64_LENGTH = 14 * 1024 * 1024; // a 10 MB image
+const DATA_URL = /^data:image\/(?:jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+=*)$/;
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+
 /**
- * Uploads a base64 image to imgbb (free, no account needed for small images)
- * and returns a public URL for the Vision API.
+ * The vision API only accepts a public URL, so the photo goes to imgbb first.
+ * It is deleted there after 10 minutes, and its address is never stored.
  */
-async function uploadToImgbb(base64: string): Promise<string> {
-  const apiKey = process.env.IMGBB_API_KEY;
-  if (!apiKey) throw new Error("IMGBB_API_KEY is not set in environment variables.");
-
-  // Strip data URL prefix if present
-  const imageData = base64.includes(",") ? base64.split(",")[1] : base64;
-
-  const formData = new FormData();
-  formData.append("key", apiKey);
-  formData.append("image", imageData);
-
-  const res = await fetch("https://api.imgbb.com/1/upload", {
-    method: "POST",
-    body: formData,
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`imgbb upload failed ${res.status}: ${err}`);
-  }
-
-  const json = await res.json();
-  return json.data.url as string;
+async function uploadTemporarily(imageData: string, apiKey: string): Promise<string> {
+  const form = new FormData();
+  form.append("key", apiKey);
+  form.append("image", imageData);
+  form.append("expiration", "600");
+  const res = await fetch("https://api.imgbb.com/1/upload", { method: "POST", body: form, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`Image upload failed (${res.status})`);
+  return (await res.json()).data.url;
 }
 
+async function labelsFromPhoto(image: unknown): Promise<VisionLabel[] | NextResponse> {
+  const { IMGBB_API_KEY, RAPIDAPI_KEY } = process.env;
+  if (!IMGBB_API_KEY || !RAPIDAPI_KEY) return fail("Photo recognition is not set up on this server. Type the item's name instead.", 503);
+  if (typeof image !== "string" || image.length > MAX_BASE64_LENGTH) return fail("Please send an image of 10 MB or less.", 413);
+  const data = DATA_URL.exec(image)?.[1];
+  if (!data) return fail("Please upload a JPEG, PNG, WebP or GIF image.", 415);
+  return (await analyzeImageWithVision(await uploadTemporarily(data, IMGBB_API_KEY))).labels;
+}
+
+/** Body: `{ image }` with a base64 data URL, or `{ text }` with the name of an item. */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-  const { image } = body;
+    const { image, text } = await request.json();
 
-if (!image) {
-  return NextResponse.json(
-    { error: "No image provided (frontend issue)" },
-    { status: 400 }
-  );
-}
-
-console.log("Image received:", image.substring(0, 50));
-
-    // 1. Upload image to get a public URL (required by RapidAPI Vision)
-    const imageUrl = await uploadToImgbb(image);
-    console.log("IMG URL:", imageUrl);
-
-    // 2. Analyze with RapidAPI Cloud Vision
-    const visionResult = await analyzeImageWithVision(imageUrl);
-
-    if (!visionResult.labels || visionResult.labels.length === 0) {
-      return NextResponse.json(
-        { error: "Could not detect any objects. Please try a clearer photo." },
-        { status: 422 }
-      );
+    let labels: VisionLabel[];
+    if (typeof text === "string" && text.trim()) {
+      const name = text.trim().slice(0, 80);
+      if (classifyText(name) === "unknown") return fail(`"${name}" is not in our list yet. Try a simpler word, such as "bottle" or "phone".`, 422);
+      labels = [{ description: name, score: 100, topicality: 100 }];
+    } else {
+      const result = await labelsFromPhoto(image);
+      if (result instanceof NextResponse) return result;
+      labels = result;
     }
+    if (!labels.length) return fail("Could not detect any objects. Please try a clearer photo.", 422);
 
-    // 3. Determine recycling category
-    const category = detectRecyclingCategory(visionResult.labels);
+    const category = detectRecyclingCategory(labels);
     const recyclingInfo = getRecyclingInfo(category);
-    const topLabel = visionResult.labels[0];
+    const [topLabel] = labels;
 
-    // 4. Save to MongoDB
-    await connectDB();
-
-    const scan = await Scan.create({
-      imageUrl,
-      labels: visionResult.labels.slice(0, 10),
-      detectedObject: topLabel.description,
-      category,
-      recyclable: recyclingInfo.recyclable,
-      co2Saved: recyclingInfo.environmentalImpact.co2SavedKg,
-      waterSaved: recyclingInfo.environmentalImpact.waterSavedLiters,
-      energySaved: recyclingInfo.environmentalImpact.energySavedKwh,
-    });
+    let scanId: string | null = null;
+    if (hasDatabase()) {
+      await connectDB();
+      const impact = recyclingInfo.environmentalImpact;
+      const scan = await Scan.create({
+        labels: labels.slice(0, 10),
+        detectedObject: topLabel.description,
+        category,
+        recyclable: recyclingInfo.recyclable,
+        // Nothing is saved by an item that cannot be recycled.
+        co2Saved: recyclingInfo.recyclable ? impact.co2SavedKg : 0,
+        waterSaved: recyclingInfo.recyclable ? impact.waterSavedLiters : 0,
+        energySaved: recyclingInfo.recyclable ? impact.energySavedKwh : 0,
+      });
+      scanId = scan.id;
+    }
 
     return NextResponse.json({
       success: true,
-      scanId: scan._id,
+      scanId,
       detectedObject: topLabel.description,
-      confidence: topLabel.score,
-      allLabels: visionResult.labels.slice(0, 8),
-      dominantColors: visionResult.dominantColors ?? [],
+      confidence: text ? null : topLabel.score, // a typed name is not a detection
+      allLabels: labels.slice(0, 8),
       category,
       recyclingInfo,
     });
   } catch (error) {
     console.error("Error in /api/analyze:", error);
-    const message = error instanceof Error ? error.message : "An unexpected error occurred.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return fail("The analysis failed. Please try again.", 500);
   }
 }

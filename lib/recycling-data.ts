@@ -100,7 +100,6 @@ const KEYWORD_MAP: Record<string, RecyclingCategory> = {
   laptop: "electronics",
   computer: "electronics",
   tablet: "electronics",
-  battery: "electronics",
   cable: "electronics",
   charger: "electronics",
   keyboard: "electronics",
@@ -109,7 +108,8 @@ const KEYWORD_MAP: Record<string, RecyclingCategory> = {
 
   // Hazardous
   paint: "hazardous",
-  "lithium battery": "hazardous",
+  battery: "hazardous",
+  batteries: "hazardous",
   chemical: "hazardous",
   "motor oil": "hazardous",
   pesticide: "hazardous",
@@ -486,33 +486,27 @@ const RECYCLING_INFO: Record<RecyclingCategory, RecyclingInfo> = {
  * Determines recycling category from Vision API labels.
  * Returns the best matching category based on confidence-weighted labels.
  */
+// Longest phrases first, so "glass bottle" wins over "bottle".
+const KEYWORDS = Object.entries(KEYWORD_MAP).sort(([a], [b]) => b.length - a.length);
+
+/**
+ * The category of one label or typed item name. Matches whole words inside the text, with a
+ * plural "s"/"es": vision labels are often longer than a keyword ("Crushed soda cans").
+ */
+export function classifyText(text: string): RecyclingCategory {
+  const words = ` ${text.toLowerCase().replace(/[^a-z]+/g, " ")} `;
+  const hit = KEYWORDS.find(([key]) => [key, `${key}s`, `${key}es`].some((k) => words.includes(` ${k} `)));
+  return hit ? hit[1] : "unknown";
+}
+
 export function detectRecyclingCategory(labels: { description: string; score: number }[]): RecyclingCategory {
-  const scores: Record<RecyclingCategory, number> = {
-    plastic: 0,
-    glass: 0,
-    metal: 0,
-    paper: 0,
-    organic: 0,
-    electronics: 0,
-    hazardous: 0,
-    textile: 0,
-    unknown: 0,
-  };
-
-  for (const label of labels) {
-    const key = label.description.toLowerCase();
-    const category = KEYWORD_MAP[key];
-    if (category) {
-      scores[category] += label.score;
-    }
+  const scores = new Map<RecyclingCategory, number>();
+  for (const { description, score } of labels) {
+    const category = classifyText(description);
+    if (category !== "unknown") scores.set(category, (scores.get(category) ?? 0) + score);
   }
-
-  const best = (Object.entries(scores) as [RecyclingCategory, number][]).reduce(
-    (max, curr) => (curr[1] > max[1] ? curr : max),
-    ["unknown", 0] as [RecyclingCategory, number]
-  );
-
-  return best[1] > 0 ? best[0] : "unknown";
+  const best = [...scores].sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : "unknown";
 }
 
 export function getRecyclingInfo(category: RecyclingCategory): RecyclingInfo {
