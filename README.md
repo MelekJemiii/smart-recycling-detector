@@ -1,38 +1,59 @@
-# Smart Recycling Detector
+# Smart Recycling
 
-**Take a photo of an item, or type its name, and learn which bin it goes in.**
+Take a photo of something you want to throw away and see which bin it goes in. The photo never leaves your device.
 
-![Result for a glass bottle](docs/result.png)
+![Home page with the row of bins](docs/home.png)
+![The answer for a battery](docs/answer.png)
+![The app asks when it is not sure](docs/ask.png)
 
-## Features
+## What it does
 
-- Photo recognition with Google Cloud Vision labels, matched to 8 kinds of waste
-- Type an item instead: this works without any API key
-- Bin, instructions, tips, and what is not accepted
-- History of scans and an impact page
+- **Recognises 62 household items in a photo**, with an AI model (MobileCLIP) that runs in your browser. No key, no upload, no account.
+- **Asks when it is not sure.** Instead of a wrong answer, you get its five best guesses.
+- **Finds items by name**, in English and often in French. For anything else, an AI can answer, and the app says so.
+- **Warns about dangerous items** such as batteries, vapes, needles and gas canisters, with what to do instead of using a bin.
+- **A sorting game** with ten items, and the ones you missed at the end.
+- **Your own bin colours**, because every town has different ones.
 
-The CO₂, water and energy figures are rough illustrations per item, not measurements. Sorting rules change
-from one town to another, so check yours.
+Your list of sorted items is saved on your device only.
 
-## Privacy
+## How good is it?
 
-The vision API needs a public image address, so a photo is uploaded to imgbb and set to be deleted after
-10 minutes. The app does not store the photo or its address.
+Measured on 822 photos from the public [TrashNet](https://huggingface.co/datasets/garythung/trashnet) set, 137 from each of its six folders:
 
-## Stack
+| | |
+| --- | --- |
+| Right bin in first place | 80% |
+| Right bin among the five guesses | 98% |
+| Photos it answers without asking | 75% |
+| Right when it does | 87% |
 
-Next.js 16, React 19, TypeScript, Tailwind CSS, MongoDB (Mongoose), Cloud Vision through RapidAPI, Vitest.
+You can repeat this with `npm run evaluate`; the steps are in `scripts/evaluate.mjs`. TrashNet shows one item on a plain background, so expect less in a messy kitchen.
+
+The 11 MB version of the model looked attractive but was right on under 10% of the photos, so the app uses the 22 MB one.
 
 ## Run it
 
-You need Node.js 22.
-
 ```bash
-git clone https://github.com/MelekJemiii/smart-recycling-detector.git
-cd smart-recycling-detector
 npm install
-cp .env.example .env.local   # optional: history, photos and map
-npm run dev                  # http://localhost:3000
+npm run dev
 ```
 
-`npm test` runs the unit tests, and `npm run build` makes a production build.
+Everything works without a key. To get AI answers for typed items that are not in the list, copy `.env.example` to `.env.local` and add a free [Groq key](https://console.groq.com/keys), or use any OpenAI-compatible API such as Ollama.
+
+## How it is built
+
+Next.js 16, React 19, TypeScript, Transformers.js, Zod, Vitest.
+
+| File | Role |
+| --- | --- |
+| `lib/items.ts` | The items, their bins and their rules |
+| `lib/classify.ts` | From a picture's vector to a bin, a question or "no item" |
+| `lib/vision.ts` | The model that runs in the browser |
+| `scripts/embed-items.mjs` | Computes the item vectors once, so visitors do not download the text half of the model (`npm run embed`) |
+
+`npm test` runs the tests.
+
+## Limits
+
+Sorting rules change from town to town. The rules here hold in most of Europe, and your town's guide always wins.

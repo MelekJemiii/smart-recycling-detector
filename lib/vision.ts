@@ -1,50 +1,32 @@
-export interface VisionLabel {
-  description: string;
-  score: number;
-  topicality: number;
+'use client'
+// Recognises an item in a photo with an AI model that runs in the browser. The photo is not sent anywhere.
+import { decide, rank, type Decision, type Row } from './classify'
+import { ITEMS } from './items'
+
+const MODEL = 'Xenova/mobileclip_s0'
+const load = async (onProgress: (percent: number) => void) => {
+  const { AutoProcessor, CLIPVisionModelWithProjection, env } = await import('@huggingface/transformers')
+  env.allowLocalModels = false
+  env.backends.onnx.wasm!.wasmPaths = '/ort/'
+  const [processor, model, rows] = await Promise.all([
+    AutoProcessor.from_pretrained(MODEL),
+    // 22 MB, kept by the browser after the first time. The 11 MB version (q8) is broken: it guesses at random.
+    CLIPVisionModelWithProjection.from_pretrained(MODEL, {
+      dtype: 'fp16',
+      progress_callback: (p) => p.status === 'progress' && p.file.endsWith('.onnx') && onProgress(Math.round(p.progress)),
+    }),
+    import('./item-vectors.json').then((m) => m.default as Row[]),
+  ])
+  return { processor, model, rows }
 }
+let ready: ReturnType<typeof load> | undefined
 
-export interface VisionResult {
-  labels: VisionLabel[];
-  dominantColors?: string[];
-}
-
-/**
- * Analyzes an image using RapidAPI Ultimate Cloud Vision.
- * Accepts a public image URL.
- */
-export async function analyzeImageWithVision(imageUrl: string): Promise<VisionResult> {
-  const apiKey = process.env.RAPIDAPI_KEY;
-
-  if (!apiKey) {
-    throw new Error("RAPIDAPI_KEY is not set in environment variables.");
-  }
-
-  const response = await fetch(
-    "https://ultimate-cloud-vision-image.p.rapidapi.com/google/cloudvision/labels",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-rapidapi-host": "ultimate-cloud-vision-image.p.rapidapi.com",
-        "x-rapidapi-key": apiKey,
-      },
-      body: JSON.stringify({ image: imageUrl }),
-      signal: AbortSignal.timeout(20_000),
-    }
-  );
-
-  if (!response.ok) throw new Error(`Vision API error ${response.status}`);
-  const data = await response.json();
-
-  // The API answers with the array itself, or wrapped in an object.
-  const raw = Array.isArray(data) ? data : data.labels || data.data || [];
-
-  const labels: VisionLabel[] = raw.map((l: { description: string; score?: number; topicality?: number }) => ({
-    description: l.description,
-    score: Math.round((l.score || 0) * 100),
-    topicality: Math.round((l.topicality || l.score || 0) * 100),
-  }));
-
-  return { labels };
+export async function recognise(photo: Blob, onProgress: (percent: number) => void): Promise<Decision> {
+  ready ??= load(onProgress)
+  ready.catch(() => (ready = undefined)) // so that the person can try again
+  const { processor, model, rows } = await ready
+  const { RawImage } = await import('@huggingface/transformers')
+  const { image_embeds } = await model(await processor(await RawImage.fromBlob(photo)))
+  const kinds = new Map(ITEMS.map((it) => [it.id, it.kind as string]))
+  return decide(rank(image_embeds.tolist()[0], rows), (id) => kinds.get(id) ?? '')
 }

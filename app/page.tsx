@@ -1,208 +1,163 @@
-"use client";
+'use client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Answer from '@/components/Answer'
+import Bin from '@/components/Bin'
+import ItemSearch, { type Answered } from '@/components/ItemSearch'
+import TopBar from '@/components/TopBar'
+import { inkOn } from '@/lib/color'
+import { ITEMS, KIND_INFO, KINDS, type Item, type Kind } from '@/lib/items'
+import { forgetLast, remember, useMemory } from '@/lib/store'
 
-import { useState } from "react";
-import toast from "react-hot-toast";
-import ImageUploader from "./components/ImageUploader";
-import ResultCard from "./components/ResultCard";
-import RecyclingMap from "./components/RecyclingMap";
-import EnvironmentalStats from "./components/EnvironmentalStats";
-import ScanHistory from "./components/ScanHistory";
-import LoadingSpinner from "./components/LoadingSpinner";
-import type { RecyclingInfo } from "@/lib/recycling-data";
-
-interface AnalysisResult {
-  scanId: string | null;
-  detectedObject: string;
-  confidence: number | null;
-  allLabels: { description: string; score: number }[];
-  category: string;
-  recyclingInfo: RecyclingInfo;
-}
+const byId = new Map(ITEMS.map((it) => [it.id, it]))
 
 export default function HomePage() {
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [result, setResult] = useState<AnalysisResult | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [itemName, setItemName] = useState("");
-  const [activeTab, setActiveTab] = useState<"scan" | "history" | "stats">("scan");
+  const { colors, history } = useMemory()
+  const [photo, setPhoto] = useState('')
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [over, setOver] = useState(false)
+  const [guesses, setGuesses] = useState<Item[]>([])
+  const [answer, setAnswer] = useState<Answered | null>(null)
+  const [opened, setOpened] = useState<Kind | null>(null)
+  const inside = useRef<HTMLElement>(null)
+  const colorOf = (kind: Kind) => colors[kind] ?? KIND_INFO[kind].color
 
-  const analyze = async (input: { image: string } | { text: string }, previewUrl: string | null) => {
-    setImagePreview(previewUrl);
-    setResult(null);
-    setIsAnalyzing(true);
+  const show = (item: Answered) => {
+    remember(item.name, item.kind)
+    setAnswer(item)
+    window.scrollTo(0, 0)
+  }
+  const restart = () => {
+    if (photo) URL.revokeObjectURL(photo)
+    setPhoto('')
+    setGuesses([])
+    setAnswer(null)
+    setError('')
+  }
 
+  const look = useCallback(async (file?: File | null) => {
+    if (!file) return
+    setError('')
+    if (!file.type.startsWith('image/')) return setError('This is not a photo. Choose a JPEG, PNG or WebP picture.')
+    const url = URL.createObjectURL(file)
+    setPhoto(url)
+    setStatus('Looking at your photo…')
     try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Analysis failed");
+      const { recognise } = await import('@/lib/vision')
+      const { verdict, ids } = await recognise(file, (p) => setStatus(p < 100 ? `Getting the model ready, ${p}%. Only the first time.` : 'Looking at your photo…'))
+      const found = ids.flatMap((id) => byId.get(id) ?? [])
+      setGuesses(found)
+      if (verdict === 'nothing') {
+        setPhoto('')
+        setError('No item was found in this photo. Get closer, with only the item in the picture.')
+      } else if (verdict === 'sure') {
+        remember(found[0].name, found[0].kind)
+        setAnswer(found[0])
+        window.scrollTo(0, 0)
       }
-
-      setResult(data);
-      toast.success(`Detected: ${data.detectedObject}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Analysis failed";
-      toast.error(message);
-      setResult(null);
-    } finally {
-      setIsAnalyzing(false);
+    } catch (e) {
+      console.error(e)
+      setPhoto('')
+      setError('The photo could not be read. Check your connection, or type the name of the item.')
     }
-  };
+    setStatus('')
+  }, [])
 
-  const handleReset = () => {
-    setResult(null);
-    setImagePreview(null);
-  };
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+      if (file) look(file)
+    }
+    window.addEventListener('paste', paste)
+    return () => window.removeEventListener('paste', paste)
+  }, [look])
 
-  return (
-    <div className="min-h-screen bg-mesh">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-green-100">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-xl"
-              style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)" }}
-            >
-              ♻️
-            </div>
-            <div>
-              <h1
-                className="text-xl font-bold leading-none"
-                style={{ fontFamily: "var(--font-display)", color: "var(--green-900)" }}
-              >
-                RecycleAI
-              </h1>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                Smart Recycling Detector
-              </p>
-            </div>
-          </div>
+  if (answer)
+    return (
+      <Answer
+        key={answer.name}
+        item={answer}
+        photo={photo}
+        color={colorOf(answer.kind)}
+        others={guesses.filter((g) => g.name !== answer.name)}
+        onCorrect={(item) => {
+          forgetLast() // the wrong answer should not count
+          show(item)
+        }}
+        onAgain={restart}
+      />
+    )
 
-          {/* Navigation Tabs */}
-          <nav className="flex gap-1 bg-green-50 p-1 rounded-xl">
-            {(["scan", "history", "stats"] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition-all duration-200 ${
-                  activeTab === tab
-                    ? "bg-white shadow-sm text-green-700"
-                    : "text-green-600 hover:text-green-700"
-                }`}
-                style={{ fontFamily: "var(--font-display)" }}
-              >
-                {tab === "scan" ? "🔍 Scan" : tab === "history" ? "📋 History" : "🌍 Impact"}
+  if (photo && guesses.length)
+    return (
+      <>
+        <TopBar onHome={restart} />
+        <main className="wrap pick">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a local photo */}
+          <img src={photo} alt="Your photo" />
+          <div className="stack">
+            <h1>Which one is it?</h1>
+            <p>The photo could be one of these.</p>
+            {guesses.map((it) => (
+              <button key={it.id} className="choice" style={{ '--bin': colorOf(it.kind), '--on': inkOn(colorOf(it.kind)) } as React.CSSProperties} onClick={() => show(it)}>
+                {it.name} <span>{KIND_INFO[it.kind].name}</span>
               </button>
             ))}
-          </nav>
-        </div>
-      </header>
+            <ItemSearch onAnswer={show} />
+            <div className="row"><button className="btn" onClick={restart}>Take another photo</button></div>
+          </div>
+        </main>
+      </>
+    )
 
-      <main className="max-w-6xl mx-auto px-4 py-8">
-        {/* SCAN TAB */}
-        {activeTab === "scan" && (
-          <div className="space-y-8">
-            {/* Hero */}
-            {!result && !isAnalyzing && (
-              <div className="text-center py-6 animate-in">
-                <div className="inline-flex items-center gap-2 bg-green-100 text-green-700 px-4 py-2 rounded-full text-sm font-medium mb-6">
-                  <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                  AI-Powered Recycling Guidance
-                </div>
-                <h2
-                  className="text-5xl font-extrabold mb-4"
-                  style={{ fontFamily: "var(--font-display)", color: "var(--green-950)" }}
-                >
-                  Know before you
-                  <span style={{ color: "var(--green-500)" }}> toss.</span>
-                </h2>
-                <p className="text-lg max-w-xl mx-auto" style={{ color: "var(--text-secondary)" }}>
-                  Upload a photo of any item and instantly discover the correct way to recycle it —
-                  saving the planet one scan at a time.
-                </p>
-              </div>
-            )}
-
-            {/* Uploader */}
-            <div className="animate-in" style={{ animationDelay: "60ms" }}>
-              <ImageUploader
-                onImageUpload={(image, previewUrl) => analyze({ image }, previewUrl)}
-                isAnalyzing={isAnalyzing}
-                imagePreview={imagePreview}
-                onReset={handleReset}
-              />
-              {!imagePreview && (
-                <form
-                  className="max-w-2xl mx-auto mt-4 flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (itemName.trim()) analyze({ text: itemName }, null);
-                  }}
-                >
-                  <input
-                    value={itemName}
-                    onChange={(e) => setItemName(e.target.value)}
-                    maxLength={80}
-                    aria-label="Item name"
-                    placeholder="No photo? Type the item: glass jar, old phone…"
-                    className="flex-1 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-500"
-                  />
-                  <button type="submit" disabled={isAnalyzing} className="rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60">
-                    Check
+  const most = Math.max(10, ...KINDS.map((k) => history.filter((h) => h.kind === k).length))
+  return (
+    <>
+      <div className="home">
+        <TopBar onHome={restart} />
+        <main className="wrap ask">
+          <h1>Which bin?</h1>
+          <div className="stack">
+            <label className="photo" data-over={over} onDragOver={(e) => (e.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)} onDrop={(e) => (e.preventDefault(), setOver(false), look(e.dataTransfer.files[0]))}>
+              <input type="file" accept="image/*" disabled={!!status} onChange={(e) => (look(e.target.files?.[0]), (e.target.value = ''))} aria-label="Take or choose a photo" />
+              <strong role="status">{status || 'Take or choose a photo'}</strong>
+              {!status && <span>It stays on your device</span>}
+            </label>
+            {error && <p className="error" role="alert">{error}</p>}
+            <ItemSearch onAnswer={show} />
+          </div>
+        </main>
+        <nav className="street" aria-label="Bins">
+          <ul className="wrap bins">
+            {KINDS.map((kind) => {
+              const count = history.filter((h) => h.kind === kind).length
+              return (
+                <li key={kind}>
+                  <button
+                    aria-expanded={opened === kind}
+                    onClick={() => {
+                      setOpened(opened === kind ? null : kind)
+                      setTimeout(() => inside.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+                    }}
+                  >
+                    <Bin color={colorOf(kind)} open={opened === kind} level={count / most} />
+                    <span className="name">{KIND_INFO[kind].name}</span>
+                    {count > 0 && <span className="sr">{count} sorted</span>}
                   </button>
-                </form>
-              )}
-            </div>
-
-            {/* Loading */}
-            {isAnalyzing && (
-              <div className="animate-in">
-                <LoadingSpinner />
-              </div>
-            )}
-
-            {/* Result */}
-            {result && !isAnalyzing && (
-              <div className="animate-in stagger space-y-6">
-                <ResultCard result={result} />
-                <RecyclingMap detectedObject={result.detectedObject} category={result.category} />
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* HISTORY TAB */}
-        {activeTab === "history" && (
-          <div className="animate-in">
-            <ScanHistory />
-          </div>
-        )}
-
-        {/* STATS TAB */}
-        {activeTab === "stats" && (
-          <div className="animate-in">
-            <EnvironmentalStats />
-          </div>
-        )}
-      </main>
-
-      {/* Footer */}
-      <footer className="mt-16 border-t border-green-100 bg-white/50">
-        <div
-          className="max-w-6xl mx-auto px-4 py-6 flex items-center justify-between text-sm"
-          style={{ color: "var(--text-muted)" }}
-        >
-          <span>RecycleAI — Powered by Google Vision AI</span>
-          <span>Making recycling effortless 🌱</span>
-        </div>
-      </footer>
-    </div>
-  );
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      </div>
+      {opened && (
+        <section ref={inside} className="wrap inside stack">
+          <h2>{KIND_INFO[opened].name}</h2>
+          <ul className="options">
+            {ITEMS.filter((it) => it.kind === opened).map((it) => <li key={it.id}><button className="option" onClick={() => show(it)}>{it.name}</button></li>)}
+          </ul>
+        </section>
+      )}
+    </>
+  )
 }
