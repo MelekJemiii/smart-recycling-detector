@@ -19,10 +19,13 @@ export const GET = () => NextResponse.json({ ai: hasAi() })
 
 /** For an item that is not in our list. */
 export async function POST(request: NextRequest) {
+  // Another site must not spend this site's AI credit.
+  const site = request.headers.get('sec-fetch-site')
+  if (site && site !== 'same-origin') return NextResponse.json({ error: 'Not allowed.' }, { status: 403 })
   const body = Body.safeParse(await request.json().catch(() => null))
   if (!body.success) return NextResponse.json({ error: 'Type the name of one item.' }, { status: 400 })
   if (!hasAi()) return NextResponse.json({ error: 'not set up' }, { status: 503 })
-  if (!rateLimit(`ask:${getClientIP(request)}`, 30, 60 * 60_000).allowed) return NextResponse.json({ error: 'You have reached the limit for this hour.' }, { status: 429 })
+  if (!rateLimit(`ask:${getClientIP(request)}`, 30, 60 * 60_000) || !rateLimit('ask:everyone', 2000, 24 * 60 * 60_000)) return NextResponse.json({ error: 'That is a lot of questions. Try again in an hour.' }, { status: 429 })
   const answer = await askJson(Answer, RULES, `Item: ${body.data.item}`, 400)
   if (!answer || answer.kind === 'unknown') return NextResponse.json({ error: 'unknown' }, { status: 404 })
   return NextResponse.json({ kind: answer.kind, tip: answer.tip.slice(0, 240) })

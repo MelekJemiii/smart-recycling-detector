@@ -1,39 +1,17 @@
-interface RateLimitEntry {
-  count: number;
-  resetAt: number;
-}
+const store = new Map<string, { count: number; until: number }>()
 
-const store = new Map<string, RateLimitEntry>();
-
-export function rateLimit(
-  key: string,
-  limit: number,
-  windowMs: number
-): { allowed: boolean; remaining: number } {
-  const now = Date.now();
-  const entry = store.get(key);
-
-  if (!entry || entry.resetAt < now) {
-    store.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, remaining: limit - 1 };
+/** Counts attempts in memory. Enough here: it only protects the AI key, and no account or data depends on it. */
+export function rateLimit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now()
+  if (store.size > 5000) for (const [k, e] of store) if (e.until < now) store.delete(k)
+  const entry = store.get(key)
+  if (!entry || entry.until < now) {
+    store.set(key, { count: 1, until: now + windowMs })
+    return true
   }
-
-  if (entry.count >= limit) {
-    return { allowed: false, remaining: 0 };
-  }
-
-  entry.count += 1;
-  return { allowed: true, remaining: limit - entry.count };
+  entry.count += 1
+  return entry.count <= limit
 }
 
-/** Give an attempt back, e.g. when the e-mail it paid for was not sent. */
-export function releaseRateLimit(key: string): void {
-  const entry = store.get(key);
-  if (entry) entry.count -= 1;
-}
-
-export function getClientIP(req: Request): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
-  return 'unknown';
-}
+/** The address that the nearest proxy saw. Earlier entries of the header can be made up by the visitor. */
+export const getClientIP = (req: Request): string => req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown'

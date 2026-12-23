@@ -5,13 +5,17 @@ import { useCallback, useEffect, useState } from 'react'
 import Answer from '@/components/Answer'
 import Icon from '@/components/Icon'
 import ItemSearch, { type Answered } from '@/components/ItemSearch'
+import Live from '@/components/Live'
 import Month from '@/components/Month'
+import Packaging from '@/components/Packaging'
+import Tonight from '@/components/Tonight'
 import TopBar from '@/components/TopBar'
 import TryIt from '@/components/TryIt'
 import { namesOf, type Collection } from '@/lib/collections'
 import { inkOn } from '@/lib/color'
 import { ITEMS, KIND_INFO, type Item, type Kind } from '@/lib/items'
 import { NEEDS } from '@/lib/places'
+import { findProduct, type Product } from '@/lib/product'
 import { forgetLast, remember, useMemory } from '@/lib/store'
 import { colorOf as paint, townItems } from '@/lib/town'
 
@@ -37,6 +41,8 @@ export default function HomePage() {
   const [over, setOver] = useState(false)
   const [guesses, setGuesses] = useState<Item[]>([])
   const [answer, setAnswer] = useState<Answered | null>(null)
+  const [live, setLive] = useState(false)
+  const [product, setProduct] = useState<Product | null>(null)
   const colorOf = (kind: Kind) => paint(kind, colors)
 
   const show = (item: Answered) => {
@@ -49,6 +55,8 @@ export default function HomePage() {
     setPhoto('')
     setGuesses([])
     setAnswer(null)
+    setProduct(null)
+    setLive(false)
     setError('')
   }
 
@@ -81,6 +89,20 @@ export default function HomePage() {
     setStatus('')
   }, [choices])
 
+  const lookUp = async (code: string) => {
+    setLive(false)
+    setError('')
+    setStatus('Looking up the barcode…')
+    try {
+      const found = await findProduct(code)
+      if (found?.parts.length) setProduct(found)
+      else setError(found ? `Nobody has described the packaging of ${found.name} yet. Take a photo of it, or type what it is.` : 'This barcode is not in the database. Take a photo, or type what it is.')
+    } catch {
+      setError('The product database did not answer. Check your connection, or take a photo.')
+    }
+    setStatus('')
+  }
+
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
@@ -105,6 +127,20 @@ export default function HomePage() {
         onAgain={restart}
       />
     )
+
+  if (live)
+    return (
+      <Live
+        onClose={() => setLive(false)}
+        onCode={lookUp}
+        onPhoto={(file) => {
+          setLive(false)
+          look(file)
+        }}
+      />
+    )
+
+  if (product) return <Packaging product={product} onPick={show} onAgain={restart} />
 
   if (photo && guesses.length)
     return (
@@ -135,7 +171,9 @@ export default function HomePage() {
         <main className="hero">
           <h1>Which bin?</h1>
           <p>Show it to the camera or type its name. You get the right bin for your town, and what to do first.</p>
-          <ItemSearch onAnswer={show} onPhoto={look} />
+          <ItemSearch onAnswer={show} onPhoto={look} onCode={lookUp} />
+          <button className="btn btn-white" onClick={() => setLive(true)}><Icon name="code" /> Scan it live, or its barcode</button>
+          <Tonight />
           {status && <p role="status"><strong>{status}</strong></p>}
           {error && <p className="error" role="alert">{error}</p>}
         </main>
@@ -193,7 +231,7 @@ export default function HomePage() {
           <article className="card dark stack">
             <h2>Your photos stay yours</h2>
             <p>The camera part runs on your device. No photo is sent, and you don’t need an account.</p>
-            <p>It isn’t always right. On 822 test photos, the right bin came first 80% of the time. When it isn’t sure, it asks you.</p>
+            <p>It isn’t always right. On 686 test photos it had never seen, the right bin came first 90% of the time. When it isn’t sure, it asks you. <Link href="/how-it-works">See the results</Link></p>
             <p className="row"><Icon name="wifi" size={28} /> <strong>Works offline after the first visit, and photos after your first photo</strong></p>
           </article>
         </div>
@@ -202,7 +240,7 @@ export default function HomePage() {
       <footer className="green">
         <div className="wrap">
           <h2 className="giant">Bin it right</h2>
-          <div className="row"><button className="btn btn-white" onClick={() => (window.scrollTo({ top: 0, behavior: 'smooth' }), document.querySelector<HTMLInputElement>('.search input')?.focus({ preventScroll: true }))}>Sort something</button><Link className="push" href="/town">My town</Link><Link href="/privacy">Privacy</Link></div>
+          <div className="row"><button className="btn btn-white" onClick={() => (window.scrollTo({ top: 0, behavior: 'smooth' }), document.querySelector<HTMLInputElement>('.search input')?.focus({ preventScroll: true }))}>Sort something</button><Link className="push" href="/town">My town</Link><Link href="/how-it-works">How it works</Link><Link href="/privacy">Privacy</Link></div>
         </div>
       </footer>
     </>

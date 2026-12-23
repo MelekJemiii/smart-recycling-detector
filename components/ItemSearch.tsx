@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { findItem, suggest, type Item } from '@/lib/items'
+import { isBarcode } from '@/lib/product'
 import { useMemory } from '@/lib/store'
 import { inTown } from '@/lib/town'
 import Icon from './Icon'
@@ -11,7 +12,7 @@ export interface Answered extends Pick<Item, 'name' | 'kind' | 'note' | 'only'> 
 }
 
 /** Find an item by name. An item that is not in the list goes to the AI, when the server has one. */
-export default function ItemSearch({ onAnswer, onPhoto }: { onAnswer: (item: Answered) => void; onPhoto?: (file?: File | null) => void }) {
+export default function ItemSearch({ onAnswer, onPhoto, onCode }: { onAnswer: (item: Answered) => void; onPhoto?: (file?: File | null) => void; onCode?: (code: string) => void }) {
   const { choices } = useMemory()
   const found = (it: Item) => onAnswer(inTown(it, choices))
   const [text, setText] = useState('')
@@ -22,6 +23,8 @@ export default function ItemSearch({ onAnswer, onPhoto }: { onAnswer: (item: Ans
     e.preventDefault()
     const name = text.trim()
     if (busy || name.length < 2) return
+    const digits = name.replace(/\s/g, '')
+    if (onCode && isBarcode(digits)) return onCode(digits)
     const known = findItem(name)
     if (known) return found(known)
     setBusy(true)

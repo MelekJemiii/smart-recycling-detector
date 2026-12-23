@@ -23,9 +23,8 @@ export const isNeed = (v: unknown): v is Need => typeof v === 'string' && Object
 
 /** Which kind of place an item needs, when it does not go in a bin at home. */
 export function needFor(kind: string, id = ''): Need | null {
-  if (id === 'medicine') return 'medicine'
-  if (id === 'battery' || id === 'vape-or-e-cigarette') return 'batteries'
-  if (id === 'needle-or-syringe') return 'medicine'
+  if (['medicine', 'medicine-bottle-or-pack', 'cream-or-ointment', 'needle-or-syringe'].includes(id)) return 'medicine'
+  if (['battery', 'power-bank', 'vape-or-e-cigarette'].includes(id)) return 'batteries'
   return kind === 'danger' ? 'chemicals' : kind === 'electronics' ? 'electronics' : kind === 'clothes' ? 'clothes' : null
 }
 
