@@ -3,7 +3,7 @@
 Take a photo of something you want to throw away and see which bin it goes in. The photo never leaves your device.
 
 ![Home page with the row of bins](docs/home.png)
-![The answer for a battery](docs/answer.png)
+![A cardboard box, recognised from a photo](docs/answer.png)
 ![The app asks when it is not sure](docs/ask.png)
 
 ## What it does
