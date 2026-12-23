@@ -4,6 +4,7 @@ Take a photo of something you want to throw away and see which bin it goes in. T
 
 ![The start page](docs/home.png)
 ![A cardboard box, recognised from a photo](docs/answer.png)
+![A barcode, sorted part by part (example product)](docs/barcode.png)
 ![My town: colours, rules and collection days](docs/town.png)
 ![The class challenge](docs/class.png)
 
@@ -38,6 +39,8 @@ Right bin in first place, on photos that were kept out of the training:
 - If anything dangerous is possible, it always asks. None of 254 photos of dangerous items got an ordinary bin without a question. The first version made that mistake 11 times.
 - The hardest group is general waste: 62% of 34 photos.
 - The third set also helped to choose how much the trained part counts, so its number is a little kind.
+
+![The results page](docs/how.png)
 
 **The training.** `scripts/embed-photos.mjs` turns photos into vectors, and `scripts/train-photos.py` trains a small classifier on them (17 KB). The photos come from [Garbage Classification](https://huggingface.co/datasets/omasteam/waste-garbage-management-dataset) and TrashNet, both MIT. Copies of test photos are removed from the training. `npm run evaluate` repeats the TrashNet test; the steps are in the file.
 
