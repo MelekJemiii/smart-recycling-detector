@@ -15,11 +15,12 @@ function shuffle<T>(list: readonly T[], random: () => number): T[] {
   return copy
 }
 
-export function newGame(rounds = 10, random: () => number = Math.random): Round[] {
-  return shuffle(ITEMS, random)
-    .slice(0, rounds)
-    .map((item) => {
-      const wrong = shuffle(KINDS.filter((k) => k !== item.kind), random).slice(0, 3)
-      return { item, choices: KINDS.filter((k) => k === item.kind || wrong.includes(k)) }
-    })
+/** Items that went wrong before come back first, at most six of them. */
+export function newGame(items: Item[] = ITEMS, hard: string[] = [], rounds = 10, random: () => number = Math.random): Round[] {
+  const again = shuffle(items.filter((it) => hard.includes(it.id)), random).slice(0, 6)
+  const others = shuffle(items.filter((it) => !again.includes(it)), random)
+  return shuffle([...again, ...others.slice(0, rounds - again.length)], random).map((item) => {
+    const wrong = shuffle(KINDS.filter((k) => k !== item.kind), random).slice(0, 3)
+    return { item, choices: KINDS.filter((k) => k === item.kind || wrong.includes(k)) }
+  })
 }

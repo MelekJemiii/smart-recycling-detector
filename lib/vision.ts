@@ -1,7 +1,6 @@
 'use client'
 // Recognises an item in a photo with an AI model that runs in the browser. The photo is not sent anywhere.
 import { decide, rank, type Decision, type Row } from './classify'
-import { ITEMS } from './items'
 
 const MODEL = 'Xenova/mobileclip_s0'
 const load = async (onProgress: (percent: number) => void) => {
@@ -21,12 +20,11 @@ const load = async (onProgress: (percent: number) => void) => {
 }
 let ready: ReturnType<typeof load> | undefined
 
-export async function recognise(photo: Blob, onProgress: (percent: number) => void): Promise<Decision> {
+export async function recognise(photo: Blob, onProgress: (percent: number) => void, kindOf: (id: string) => string): Promise<Decision> {
   ready ??= load(onProgress)
   ready.catch(() => (ready = undefined)) // so that the person can try again
   const { processor, model, rows } = await ready
   const { RawImage } = await import('@huggingface/transformers')
   const { image_embeds } = await model(await processor(await RawImage.fromBlob(photo)))
-  const kinds = new Map(ITEMS.map((it) => [it.id, it.kind as string]))
-  return decide(rank(image_embeds.tolist()[0], rows), (id) => kinds.get(id) ?? '')
+  return decide(rank(image_embeds.tolist()[0], rows), kindOf)
 }

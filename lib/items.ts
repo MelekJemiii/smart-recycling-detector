@@ -6,20 +6,18 @@ export interface KindInfo {
   /** Default bin colour. Towns differ, so people can change it. */
   color: string;
   steps: string[];
-  /** What to look for on a map when this does not go in a bin at home. */
-  dropOff?: string;
 }
 
 export const KIND_INFO: Record<Kind, KindInfo> = {
-  plastic: { name: 'Plastic', color: '#ffc800', steps: ['Empty it. A quick rinse is enough.', 'Squash bottles and put the cap back on.', 'Do not put it in a bag.'] },
+  plastic: { name: 'Plastic', color: '#f7b900', steps: ['Empty it. A quick rinse is enough.', 'Squash bottles and put the cap back on.', 'Do not put it in a bag.'] },
   metal: { name: 'Metal', color: '#9fb0bf', steps: ['Empty it. A quick rinse is enough.', 'Keep small lids inside the can.'] },
-  paper: { name: 'Paper', color: '#1a5de6', steps: ['Keep it dry and clean.', 'Flatten boxes.', 'Take off plastic film and most of the tape.'] },
-  glass: { name: 'Glass', color: '#007a45', steps: ['Empty it. No need to remove the label.', 'Take off lids and corks.'] },
-  food: { name: 'Food waste', color: '#8f5328', steps: ['Take off all packaging and stickers.', 'Use paper or a bag made for compost, not plastic.'] },
-  clothes: { name: 'Clothes', color: '#ff7ab8', steps: ['Give away what can still be worn.', 'Bring them clean, dry and in a closed bag.', 'Tie shoes together.'], dropOff: 'clothing donation bin' },
-  electronics: { name: 'Electronics', color: '#6442f0', steps: ['Erase your data and take out the battery if you can.', 'Bring it to a shop that takes old devices, or to a recycling centre.'], dropOff: 'electronics recycling' },
-  danger: { name: 'Special drop-off', color: '#e0291f', steps: ['Never put it in a bin or down the drain.', 'Keep it in its own packaging, and do not mix products.', 'Bring it to a recycling centre or a shop that collects it.'], dropOff: 'hazardous waste drop off' },
-  general: { name: 'General waste', color: '#33363a', steps: ['Put it in a closed bag.', 'If it can still be used, repair it or give it away first.'] },
+  paper: { name: 'Paper', color: '#1f5be0', steps: ['Keep it dry and clean.', 'Flatten boxes.', 'Take off plastic film and most of the tape.'] },
+  glass: { name: 'Glass', color: '#067d46', steps: ['Empty it. No need to remove the label.', 'Take off lids and corks.'] },
+  food: { name: 'Food waste', color: '#8a4d2a', steps: ['Take off all packaging and stickers.', 'Use paper or a bag made for compost, not plastic.'] },
+  clothes: { name: 'Clothes', color: '#ff7ab8', steps: ['Give away what can still be worn.', 'Bring them clean, dry and in a closed bag.', 'Tie shoes together.'] },
+  electronics: { name: 'Electronics', color: '#6442f0', steps: ['Erase your data and take out the battery if you can.', 'Bring it to a shop that takes old devices, or to a recycling centre.'] },
+  danger: { name: 'Special drop-off', color: '#d92d20', steps: ['Never put it in a bin or down the drain.', 'Keep it in its own packaging, and do not mix products.', 'Bring it to a recycling centre or a shop that collects it.'] },
+  general: { name: 'General waste', color: '#33383a', steps: ['Put it in a closed bag.', 'If it can still be used, repair it or give it away first.'] },
 };
 
 export interface Item {

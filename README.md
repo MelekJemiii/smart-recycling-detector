@@ -2,20 +2,25 @@
 
 Take a photo of something you want to throw away and see which bin it goes in. The photo never leaves your device.
 
-![Home page with the row of bins](docs/home.png)
+![The start page](docs/home.png)
 ![A cardboard box, recognised from a photo](docs/answer.png)
-![The app asks when it is not sure](docs/ask.png)
+![My town: colours, rules and collection days](docs/town.png)
+![The class challenge](docs/class.png)
 
 ## What it does
 
 - **Recognises 62 household items in a photo**, with an AI model (MobileCLIP) that runs in your browser. No key, no upload, no account.
 - **Asks when it is not sure.** You get its best guesses, and you choose.
 - **Finds items by name**, in English and often in French. For anything else, an AI can answer, and the app says so.
-- **Warns about dangerous items** such as batteries, vapes, needles and gas canisters, with what to do instead of using a bin.
-- **A sorting game** with ten items, and the ones you missed at the end.
-- **Your own bin colours**, because every town has different ones.
+- **Follows your town.** Set its colours and what it takes, such as film or greasy pizza boxes. Every answer, the guide and the game change with it.
+- **Knows your collection days.** It shows them on a calendar and makes a file for your phone, which rings at 19:00 the evening before.
+- **Finds drop-off points** for batteries, medicine, electronics, clothes, glass and chemicals within 5 km, from OpenStreetMap.
+- **Warns about dangerous items** such as vapes, needles and gas canisters, with what to do instead of using a bin.
+- **A sorting game** where the items you missed come back next time.
+- **A class challenge.** Teams get a point for each real item. There are no accounts: a link carries a score to another device.
+- **Works offline** after the first visit, and photos after your first photo.
 
-Your list of sorted items is saved on your device only.
+Everything it remembers stays on your device.
 
 ## How good is it?
 
@@ -43,17 +48,23 @@ Everything works without a key. To get AI answers for typed items that are not i
 
 ## How it is built
 
-Next.js 16, React 19, TypeScript, Transformers.js, Zod, Vitest.
+Next.js 16, React 19, TypeScript, Transformers.js, Leaflet, Zod, Vitest.
 
 | File | Role |
 | --- | --- |
 | `lib/items.ts` | The items, their bins and their rules |
+| `lib/town.ts`, `lib/collections.ts` | Town rules and collection days |
+| `lib/places.ts` | Drop-off points near you |
 | `lib/classify.ts` | From a picture's vector to a bin, a question or "no item" |
 | `lib/vision.ts` | The model that runs in the browser |
+| `public/sw.js` | Keeps the site working offline |
 | `scripts/embed-items.mjs` | Computes the item vectors once, so visitors do not download the text half of the model (`npm run embed`) |
 
 `npm test` runs the tests.
 
 ## Limits
 
-Sorting rules change from town to town. The rules here hold in most of Europe, and your town's guide always wins.
+- Sorting rules change from town to town. The first settings hold in most of Europe, and your town's guide always wins.
+- The map is as good as OpenStreetMap is in your area. Many supermarket battery boxes are not on it.
+- The free servers of OpenStreetMap are for light use. A busy site needs its own.
+- The reminder comes from your phone's calendar, not from this site.

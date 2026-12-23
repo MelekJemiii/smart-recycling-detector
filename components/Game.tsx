@@ -3,19 +3,20 @@ import { useEffect, useRef, useState } from 'react'
 import { inkOn } from '@/lib/color'
 import { newGame, type Round } from '@/lib/game'
 import { KIND_INFO, stepsFor, type Kind } from '@/lib/items'
-import { useMemory } from '@/lib/store'
+import { setHard, useMemory } from '@/lib/store'
+import { colorOf as paint, townItems } from '@/lib/town'
 import Bin from './Bin'
 import TopBar from './TopBar'
 
 export default function Game() {
-  const { colors } = useMemory()
+  const { colors, choices, hard } = useMemory()
   const [rounds, setRounds] = useState<Round[]>([])
   const [answers, setAnswers] = useState<Kind[]>([])
   const [at, setAt] = useState(0)
   const next = useRef<HTMLButtonElement>(null)
-  const colorOf = (kind: Kind) => colors[kind] ?? KIND_INFO[kind].color
+  const colorOf = (kind: Kind) => paint(kind, colors)
   const start = () => {
-    setRounds(newGame())
+    setRounds(newGame(townItems(choices), hard))
     setAnswers([])
     setAt(0)
   }
@@ -33,8 +34,8 @@ export default function Game() {
     body = (
       <>
         <h1>Can you sort ten things?</h1>
-        <p>You get one item at a time. Choose its bin. Some of them surprise people.</p>
-        <div className="row"><button className="btn btn-fill" onClick={start}>Start</button></div>
+        <p className="lead">You get one item at a time. Choose its bin. {hard.length ? `${hard.length} from last time ${hard.length === 1 ? 'comes' : 'come'} back.` : 'The ones you miss come back next time.'}</p>
+        <div className="row"><button className="btn" onClick={start}>Start</button></div>
       </>
     )
   else if (!round)
@@ -49,7 +50,7 @@ export default function Game() {
             </ul>
           </div>
         )}
-        <div className="row"><button className="btn btn-fill" onClick={start}>Play again</button></div>
+        <div className="row"><button className="btn" onClick={start}>Play again</button></div>
       </>
     )
   else {
@@ -62,7 +63,7 @@ export default function Game() {
         <h1>{round.item.name}</h1>
         <div className="targets">
           {round.choices.map((kind) => (
-            <button key={kind} disabled={!!picked} data-state={picked && kind !== right && kind !== picked ? 'off' : undefined} onClick={() => setAnswers([...answers, kind])}>
+            <button key={kind} disabled={!!picked} data-state={picked && kind !== right && kind !== picked ? 'off' : undefined} onClick={() => (setAnswers([...answers, kind]), setHard(round.item.id, kind !== right))}>
               <Bin color={colorOf(kind)} open={!!picked && kind === right} />
               {KIND_INFO[kind].name}
             </button>
@@ -79,9 +80,9 @@ export default function Game() {
     )
   }
   return (
-    <>
+    <div className="yellow full">
       <TopBar />
-      <main className="wrap game">{body}</main>
-    </>
+      <main className="wrap page"><div className="card game">{body}</div></main>
+    </div>
   )
 }

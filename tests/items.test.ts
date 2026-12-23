@@ -45,7 +45,7 @@ describe('photo decision', () => {
   })
 })
 
-it('chooses readable text', () => expect([inkOn('#ffc800'), inkOn('#33363a'), inkOn('#1a5de6')]).toEqual(['#000000', '#ffffff', '#ffffff']))
+it('chooses readable text', () => expect([inkOn('#f7b900'), inkOn('#33383a'), inkOn('#1f5be0'), inkOn('#067d46')]).toEqual(['#000000', '#ffffff', '#ffffff', '#ffffff']))
 
 it('every game round has four bins with the right one', () => {
   const game = newGame()

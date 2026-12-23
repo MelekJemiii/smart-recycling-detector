@@ -1,13 +1,19 @@
 'use client'
 import { useState } from 'react'
 import { findItem, suggest, type Item } from '@/lib/items'
+import { useMemory } from '@/lib/store'
+import { inTown } from '@/lib/town'
+import Icon from './Icon'
 
 export interface Answered extends Pick<Item, 'name' | 'kind' | 'note' | 'only'> {
+  id?: string
   byAi?: boolean
 }
 
 /** Find an item by name. An item that is not in the list goes to the AI, when the server has one. */
-export default function ItemSearch({ onAnswer }: { onAnswer: (item: Answered) => void }) {
+export default function ItemSearch({ onAnswer, onPhoto }: { onAnswer: (item: Answered) => void; onPhoto?: (file?: File | null) => void }) {
+  const { choices } = useMemory()
+  const found = (it: Item) => onAnswer(inTown(it, choices))
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -15,9 +21,9 @@ export default function ItemSearch({ onAnswer }: { onAnswer: (item: Answered) =>
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const name = text.trim()
-    if (name.length < 2) return
+    if (busy || name.length < 2) return
     const known = findItem(name)
-    if (known) return onAnswer(known)
+    if (known) return found(known)
     setBusy(true)
     setMessage('')
     try {
@@ -35,10 +41,16 @@ export default function ItemSearch({ onAnswer }: { onAnswer: (item: Answered) =>
   return (
     <div className="search stack">
       <form onSubmit={submit}>
-        <input value={text} onChange={(e) => (setText(e.target.value), setMessage(''))} placeholder="Or type it: egg box, battery" aria-label="Name of the item" maxLength={80} />
-        <button className="btn btn-fill" disabled={busy || text.trim().length < 2}>{busy ? 'Looking…' : 'Find'}</button>
+        <input value={text} onChange={(e) => (setText(e.target.value), setMessage(''))} placeholder="Pizza box, battery, yogurt pot…" aria-label="Name of the item" maxLength={80} />
+        {onPhoto && (
+          <label className="lens">
+            <input type="file" accept="image/*" aria-label="Take or choose a photo" onChange={(e) => (onPhoto(e.target.files?.[0]), (e.target.value = ''))} />
+            <Icon name="cam" size={28} />
+          </label>
+        )}
+        <button className="btn">{busy ? 'Looking…' : 'Find the bin'}</button>
       </form>
-      {options.length > 0 && <ul className="options">{options.map((it) => <li key={it.id}><button className="option" onClick={() => onAnswer(it)}>{it.name}</button></li>)}</ul>}
+      {options.length > 0 && <ul className="options">{options.map((it) => <li key={it.id}><button className="option" onClick={() => found(it)}>{it.name}</button></li>)}</ul>}
       {message && <p role="alert" className="error">{message}</p>}
     </div>
   )
