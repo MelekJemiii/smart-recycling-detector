@@ -9,7 +9,7 @@ Take a photo of something you want to throw away and see which bin it goes in. T
 ## What it does
 
 - **Recognises 62 household items in a photo**, with an AI model (MobileCLIP) that runs in your browser. No key, no upload, no account.
-- **Asks when it is not sure.** Instead of a wrong answer, you get its five best guesses.
+- **Asks when it is not sure.** You get its best guesses, and you choose.
 - **Finds items by name**, in English and often in French. For anything else, an AI can answer, and the app says so.
 - **Warns about dangerous items** such as batteries, vapes, needles and gas canisters, with what to do instead of using a bin.
 - **A sorting game** with ten items, and the ones you missed at the end.
